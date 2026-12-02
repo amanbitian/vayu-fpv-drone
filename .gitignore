@@ -1,0 +1,28 @@
+# Local project data, downloaded engines, and GPU caches
+/data/
+/tools/
+/target/
+*.log
+
+# Python environments, caches, and build output
+/.venv/
+/venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+.coverage.*
+/htmlcov/
+/build/
+/dist/
+*.egg-info/
+
+# Local environment and machine-specific launch settings
+/.env
+/.env.*
+!/.env.example
+!/.env.sample
+/.claude/launch.json
+/.claude/settings.local.json

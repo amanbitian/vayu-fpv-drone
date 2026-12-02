@@ -1,0 +1,30 @@
+# Known-good dependency set (verified on Windows 11, Python 3.14, 2026-12-02). Installed by setup.ps1 / setup.sh.
+# Regenerate deliberately: pip install -r requirements.txt, run the tests, then pip freeze > requirements.lock (without torch).
+annotated-doc==0.0.7
+annotated-types==0.8.0
+anyio==4.16.0
+certifi==2026.11.20
+click==8.5.1
+fastapi==0.165.0
+filelock==4.3.2
+fsspec==2026.9.0
+h11==0.16.0
+httpcore==1.0.9
+httpx==0.29.0
+idna==3.20
+Jinja2==3.1.6
+MarkupSafe==3.0.4
+mpmath==1.3.0
+networkx==3.7
+numpy==2.5.5
+opencv-python-headless==5.1.0.95
+opentelemetry-api==1.45.3
+pydantic==2.14.4
+pydantic_core==2.50.5
+python-multipart==0.0.34
+setuptools==84.2.1
+starlette==1.10.0
+sympy==1.14.0
+typing-inspection==0.4.5
+typing_extensions==4.16.0
+uvicorn==0.55.0

@@ -1,0 +1,231 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Spatial3D</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230e1116'/%3E%3Cpath d='M16 5l9 5v12l-9 5-9-5V10z' fill='none' stroke='%2345d3b0' stroke-width='2'/%3E%3Cpath d='M16 16l9-6M16 16L7 10M16 16v11' stroke='%2345d3b0' stroke-width='1.5'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand"><span class="logo">◈</span><div><h1>Spatial3D</h1><p>Local mapping studio</p></div></div>
+  <nav>
+    <button class="tab active" data-view="new">New reconstruction</button>
+    <button class="tab" data-view="track">Target tracking</button>
+    <button class="tab" data-view="fly">Fly &amp; log</button>
+    <button class="tab" data-view="ai">AI training</button>
+    <button class="tab" data-view="library">Project library <span id="jobBadge" class="badge hidden">0</span></button>
+    <button class="tab" data-view="engines">Engines</button>
+  </nav>
+  <div class="local"><span class="dot"></span>Local</div>
+</header>
+
+<main>
+<!-- ===================== NEW ===================== -->
+<section id="view-new" class="view">
+  <h2>New reconstruction</h2>
+  <label id="drop" class="drop" tabindex="0">
+    <input id="file" type="file" accept=".mp4,.mov,.mkv,.avi,.webm,.m4v,video/*" hidden>
+    <div class="drop-icon">⬆</div>
+    <strong id="dropTitle">Select or drop drone footage</strong>
+    <span id="dropSub">MP4, MOV, MKV, AVI, WebM</span>
+  </label>
+
+  <h3>Choose your mapping style</h3>
+  <div id="modes" class="cards"></div>
+
+  <h3>Reconstruction quality</h3>
+  <div id="presets" class="seg"></div>
+  <dl id="presetInfo" class="facts"></dl>
+
+  <details class="adv">
+    <summary>Advanced options</summary>
+    <div class="grid">
+      <label>Project name<input id="optName" type="text" maxlength="80" placeholder="auto from filename"></label>
+      <label>Feature matching
+        <select id="optMatcher"></select></label>
+      <label>Sequential overlap (frames)<input id="optOverlap" type="number" min="1" max="100" value="15"></label>
+      <label>Camera model<select id="optCamera"></select></label>
+      <label>Blur threshold<input id="optBlur" type="number" step="1" min="0"></label>
+      <label>Duplicate threshold<input id="optDup" type="number" step="0.1" min="0"></label>
+      <label>Max images override<input id="optFrames" type="number" min="8" placeholder="preset"></label>
+      <label>Max dimension override<input id="optDim" type="number" min="256" placeholder="preset"></label>
+      <label>Training iterations override<input id="optIter" type="number" min="100" placeholder="preset"></label>
+    </div>
+    <p class="hint">Lower the blur threshold if textured scenes are rejected; raise it for motion blur. Fisheye is opt-in; no calibrated intrinsics are assumed.</p>
+  </details>
+
+  <div id="startNote" class="note hidden"></div>
+  <div class="actions"><button id="start" class="primary" disabled>Start reconstruction →</button><span id="startErr" class="err"></span></div>
+  <div id="uploadBar" class="bar hidden"><i></i><span></span></div>
+</section>
+
+<!-- ===================== TRACKING ===================== -->
+<section id="view-track" class="view hidden">
+  <h2>Target tracking</h2>
+  <p class="hint">Follow an object through recorded footage using vision only (no GPS, no telemetry). The app compensates camera motion, locks onto your target and estimates bearing, time-to-contact and - if you give a target size - range, relative speed and closing rate, with a +1&nbsp;s / +2&nbsp;s / +3&nbsp;s predicted path and a lock-confidence readout. Analysis of recorded video only; it produces overlays and numbers, nothing that controls a vehicle.</p>
+  <label id="trkDrop" class="drop" tabindex="0">
+    <input id="trkFile" type="file" accept=".mp4,.mov,.mkv,.avi,.webm,.m4v,video/*" hidden>
+    <div class="drop-icon">⬆</div>
+    <strong id="trkDropTitle">Select or drop a video</strong>
+    <span id="trkDropSub">MP4, MOV, MKV, AVI, WebM</span>
+  </label>
+  <video id="trkVideo" class="hidden" muted playsinline preload="auto"></video>
+  <div id="trkPicker" class="hidden">
+    <h3>1 · Pick the target</h3>
+    <div class="viewer">
+      <div class="vbar" id="trkStep">
+        <button class="ghost" data-d="-1">−1 s</button><button class="ghost" data-d="-0.1">−0.1</button>
+        <button class="ghost" data-d="0.1">+0.1</button><button class="ghost" data-d="1">+1 s</button>
+        <input id="trkSeek" type="range" min="0" max="1" step="0.01" value="0" style="flex:1;min-width:140px;width:auto">
+        <span id="trkTime">0.00 s</span><span>zoom <b id="trkZoom">1.0×</b></span><b id="trkKeyCount" class="ok"></b>
+        <button class="ghost" id="trkResetView">Reset view</button><button class="ghost" id="trkClearBox">Clear box</button>
+      </div>
+      <canvas id="trkCanvas" style="height:auto;max-height:70vh;margin:0 auto;cursor:crosshair"></canvas>
+    </div>
+    <p class="hint" id="trkBoxInfo"></p>
+    <p class="hint">Drag to draw the box · mouse wheel zooms · Shift-drag pans. Zoom in for small targets and keep the box tight. To help through cuts, zooms or fast manoeuvres, scrub to later moments and draw the box again: each extra box is a keyframe that re-seeds the tracker.</p>
+    <h3>2 · Parameters</h3>
+    <div class="grid">
+      <label>Target size (m) <input id="trkSize" type="number" min="0" max="500" step="0.1" value="0" placeholder="0 = unknown"></label>
+      <label>Camera horizontal FOV (°) <input id="trkFov" type="number" min="20" max="180" step="1" value="82"></label>
+      <label>Prediction horizon (s) <input id="trkHorizon" type="number" min="1" max="10" step="1" value="3"></label>
+      <label>Prediction model
+        <select id="trkModel"><option value="cv">Constant velocity (default)</option><option value="ca">Constant acceleration (capped)</option></select></label>
+      <label>End time (s, 0 = to end) <input id="trkEnd" type="number" min="0" step="0.5" value="0"></label>
+      <label>Video area
+        <select id="trkCrop"><option value="auto">Auto-detect (ignore black bars)</option><option value="none">Whole frame</option></select></label>
+      <label>Project name <input id="trkName" type="text" maxlength="80" placeholder="auto"></label>
+      <label style="flex-direction:row;align-items:center;gap:8px"><input id="trkRender" type="checkbox"> Also render annotated MP4</label>
+    </div>
+    <p class="hint">Target size = the object's typical visible width/height in metres (geometric mean). FOV is the horizontal field of view of the visible video. Range and speed scale directly with these two numbers. <span id="trkSizeNote"></span></p>
+    <div class="actions"><button id="trkStart" class="primary" disabled>Start tracking →</button><span id="trkErr" class="err"></span></div>
+    <div id="trkBar" class="bar hidden"><i></i><span></span></div>
+  </div>
+</section>
+
+<!-- ===================== FLY & LOG ===================== -->
+<section id="view-fly" class="view hidden">
+  <h2>Fly &amp; log</h2>
+  <p class="hint">Collect drone-flying data from two places: <b>Liftoff</b> (import the replays it already saves, or record live telemetry plus the game window, see below) and this app's own <b>browser FPV simulator</b>. The simulator records everything from lift-off: the camera feed (WebM), your stick inputs, the full vehicle state at 50&nbsp;Hz and the environment (course, wind). Every flight is a training example for the <b>AI training</b> tab. Fly with a keyboard, a gamepad or a USB RC transmitter.</p>
+  <div class="flyGrid">
+    <div class="flyMain">
+      <div class="flyStage">
+        <canvas id="fpvCam" width="640" height="360"></canvas>
+        <canvas id="fpvOsd" width="640" height="360"></canvas>
+        <div id="fpvBanner" class="fbanner"></div>
+      </div>
+      <div class="row" id="fpvBtns">
+        <button class="primary" id="fpvArm">Arm / disarm (Space)</button>
+        <button class="ghost" id="fpvReset">Reset (R)</button>
+        <button class="ghost" id="fpvNew">New course</button>
+        <label class="inl">View <select id="fpvCamSel"><option value="fpv">FPV camera</option><option value="chase">Chase (3rd person)</option></select></label>
+        <label class="inl">Mode <select id="fpvMode"><option value="angle">Angle (self-level)</option><option value="acro">Acro (rate)</option></select></label>
+      </div>
+      <div class="row">
+        <label class="inl">AI policy <select id="fpvPolicy"><option value="">— none —</option></select></label>
+        <button class="ghost" id="fpvAI">AI autopilot: off</button>
+        <button class="ghost hidden" id="fpvSaveBtn">Save last flight</button>
+        <button class="ghost hidden" id="fpvRetryBtn">Retry upload</button>
+      </div>
+      <p class="hint" id="fpvStatus"></p>
+      <div id="flightPlayback" class="hidden"></div>
+    </div>
+    <aside class="flySide">
+      <h3>Controls</h3>
+      <p class="hint"><b>Space</b> arm/disarm · <b>W/S</b> throttle up/down (stays where you leave it) · <b>H</b> hover throttle · <b>X</b> cut · <b>↑/↓</b> pitch · <b>←/→</b> roll · <b>A/D</b> yaw · <b>V</b> camera · <b>M</b> angle/acro · <b>R</b> reset. Recording starts when you arm and is saved when you disarm, crash or finish the course.</p>
+      <h3>Input</h3>
+      <label>Device <select id="fpvInput"><option value="auto">Auto (gamepad if present)</option><option value="keyboard">Keyboard only</option><option value="gamepad">Gamepad / RC radio</option></select></label>
+      <p class="hint" id="fpvPad"></p>
+      <div id="fpvPresetBtns" class="seg"><button data-preset="standard">Gamepad (Mode 2)</button><button data-preset="aetr">RC radio AETR</button><button data-preset="taer">RC radio TAER</button></div>
+      <div id="fpvMap" class="mapgrid"></div>
+      <h3>Course</h3>
+      <div class="grid2">
+        <label>Seed <input id="fpvSeed" type="number" value="7" min="0"></label>
+        <label>Gates <input id="fpvGates" type="number" value="6" min="3" max="14"></label>
+        <label>Difficulty <input id="fpvDiff" type="number" value="0.6" min="0" max="1" step="0.1"></label>
+        <label>Pylons <input id="fpvObst" type="number" value="0" min="0" max="10"></label>
+      </div>
+      <h3>Environment</h3>
+      <div class="grid2">
+        <label>Steady wind (m/s) <input id="fpvWind" type="number" value="0" min="0" max="8" step="0.5"></label>
+        <label>Gusts σ (m/s) <input id="fpvGust" type="number" value="0" min="0" max="5" step="0.5"></label>
+      </div>
+      <h3>Recording</h3>
+      <label>Flight name <input id="fpvName" type="text" maxlength="80" placeholder="auto"></label>
+      <label class="chk"><input type="checkbox" id="fpvRecVideo" checked> Record camera video (FPV view only)</label>
+      <label class="chk"><input type="checkbox" id="fpvAutoSave" checked> Save automatically when the flight ends</label>
+    </aside>
+  </div>
+  <h3>Liftoff (Steam) sessions</h3>
+  <div id="loPanel"></div>
+  <h3>Recorded flights <button class="ghost" id="flightRefresh">Refresh</button> <button class="ghost" id="flightCompare">Compare features</button> <a class="ghost btnlink" href="/api/flight-features.csv">Features CSV</a></h3>
+  <p class="hint" id="flightSummary"></p>
+  <div id="flightList" class="flights"></div>
+  <div id="flightFeatures"></div>
+</section>
+
+<!-- ===================== AI TRAINING ===================== -->
+<section id="view-ai" class="view hidden">
+  <h2>AI training</h2>
+  <p class="hint">Train a neural-network pilot with reinforcement learning (PPO) in the same simulator physics you fly by hand. The policy sees the vehicle's own state and the next two gates (23 numbers) and outputs the four stick commands 50 times a second. Optionally warm-start it by imitating your recorded flights, then let PPO improve on it. Training runs on the CPU in a separate process and can be cancelled. The trained policy downloads as <code>policy.json</code> and can fly in the simulator.</p>
+  <div id="aiNoTorch" class="note hidden">PyTorch is not installed in this environment, so training is disabled. Install it with <code>pip install torch --index-url https://download.pytorch.org/whl/cpu</code>.</div>
+  <div class="grid">
+    <label>Name <input id="aiName" type="text" maxlength="80" placeholder="auto"></label>
+    <label>Training length
+      <select id="aiSteps"><option value="2000000">Quick test · 2M steps (~15 s)</option><option value="6000000" selected>Standard · 6M steps (~45 s)</option><option value="20000000">Strong · 20M steps (~2.5 min)</option><option value="60000000">Long · 60M steps (~7 min)</option></select></label>
+    <label>Gates per course <input id="aiGates" type="number" value="6" min="3" max="12"></label>
+    <label>Start difficulty (ramps to 1) <input id="aiDiff" type="number" value="0" min="0" max="1" step="0.1"></label>
+    <label>Steady wind (m/s) <input id="aiWind" type="number" value="0" min="0" max="8" step="0.5"></label>
+    <label>Gust σ (m/s) <input id="aiGust" type="number" value="0" min="0" max="5" step="0.5"></label>
+    <label>Pylons per course <input id="aiObst" type="number" value="0" min="0" max="8"></label>
+    <label>Seed <input id="aiSeed" type="number" value="0" min="0"></label>
+  </div>
+  <h3>Imitation warm start (optional)</h3>
+  <p class="hint">Tick recorded flights to pre-train the network on your stick data (behaviour cloning) before reinforcement learning. Only flights that passed at least one gate are pre-selected. Human keyboard flying is a noisy teacher, so treat this as a head start, not a guarantee.</p>
+  <div id="aiFlights" class="flights"></div>
+  <label>Imitation epochs <input id="aiBC" type="number" value="30" min="0" max="500" style="width:90px"></label>
+  <div class="actions"><button id="aiStart" class="primary">Start training →</button><span id="aiErr" class="err"></span></div>
+  <h3>Trained policies</h3>
+  <div id="aiPolicies" class="flights"></div>
+</section>
+
+<!-- ===================== LIBRARY ===================== -->
+<section id="view-library" class="view hidden">
+  <div class="lib">
+    <aside>
+      <h2>Projects</h2>
+      <ul id="jobList" class="jobs"></ul>
+      <p class="hint" id="storageLine"></p>
+      <p id="noJobs" class="hint hidden">No projects yet.</p>
+    </aside>
+    <article id="jobDetail"><p class="hint">Select a project.</p></article>
+  </div>
+</section>
+
+<!-- ===================== ENGINES ===================== -->
+<section id="view-engines" class="view hidden">
+  <h2>Engines</h2>
+  <p class="hint">Jobs that need a missing engine cannot be started. Presence is checked, not GPU compatibility.</p>
+  <table id="engineTable"><thead><tr><th>Engine</th><th>Status</th><th>Path / install</th></tr></thead><tbody></tbody></table>
+  <h3>Storage</h3>
+  <p class="hint" id="storageLine2"></p>
+  <h3>GPU placement</h3>
+  <p class="hint">All GPU work runs on one card, <b id="gpuPref">…</b>, so the card that drives your display stays free for games such as Liftoff. Change it with the environment variable <code>SPATIAL3D_GPU</code> (part of the adapter name, or <code>cpu</code>) and restart the app. Every GPU path falls back to the CPU if the card isn't found.</p>
+  <table id="gpuTable"><thead><tr><th>Task</th><th>Runs on</th><th>How</th></tr></thead><tbody><tr><td colspan="3" class="hint">Detecting GPUs…</td></tr></tbody></table>
+  <p class="hint" id="gpuList"></p>
+  <h3>Hardware notes</h3>
+  <p class="hint">COLMAP and OpenMVS run on the CPU (their GPU modes need NVIDIA CUDA). Brush trains Gaussian splats through WebGPU/Vulkan on the chosen card. The tracker and RL training stay on the CPU because measurements showed no gain on the GPU. One job runs at a time.</p>
+</section>
+</main>
+
+<script src="viewer.js"></script>
+<script src="track.js"></script>
+<script src="fpvcore.js"></script>
+<script src="fpvsim.js"></script>
+<script src="fpvai.js"></script>
+<script src="liftoff.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "dt": 0.02,
+  "g": 9.81,
+  "twr": 4.0,
+  "max_rate": [7.0, 7.0, 4.0],
+  "expo": 0.3,
+  "tau_rate": 0.04,
+  "tau_thrust": 0.05,
+  "drag": 0.25,
+  "ground": {"crash_speed": 3.5, "min_up": 0.5, "friction": 0.8},
+  "gust_tau": 2.0,
+  "obstacle_margin": 0.2,
+  "cam": {"tilt_deg": 25.0, "hfov_deg": 100.0, "offset": [0.08, 0.0, 0.04]},
+  "obs_dim": 23,
+  "act_dim": 4,
+  "obs_layout": ["v_body/10 (3)", "omega/8 (3)", "up_body (3)", "to_gate_body/10 clip3 (3)", "gate_normal_body (3)", "to_next_gate_body/10 clip3 (3)", "z/5 (1)", "prev_action (4)"],
+  "action_layout": ["roll", "pitch", "yaw", "throttle"],
+  "gate_radius": 1.1
+}
